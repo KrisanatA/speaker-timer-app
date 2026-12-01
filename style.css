@@ -93,8 +93,8 @@ html, body {
 /* ---------- Caption ---------- */
 .caption {
   margin-top: 0.75rem;
-  font-size: clamp(1.25rem, 4vw, 2.5rem);
-  color: var(--muted);
+  font-size: clamp(2.25rem, 8vw, 5.75rem);
+  color: #fff;
   cursor: pointer;
   padding: 0.1em 0.4em;
   max-width: 100%;
@@ -149,7 +149,7 @@ html, body {
 }
 
 #app.fullscreen .caption {
-  font-size: clamp(1.5rem, 5vw, 4.5rem);
+  font-size: clamp(2.5rem, 9vw, 8.5rem);
   margin-top: 0.5rem;
 }
 

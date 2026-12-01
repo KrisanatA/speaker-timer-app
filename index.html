@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111214">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Presentation Timer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏱</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <div class="timer-wrap">
+      <div id="timer" class="timer" aria-live="off">
+        <button type="button" id="minutes" class="digits" aria-label="Minutes, tap to edit">10</button><span class="colon">:</span><button type="button" id="seconds" class="digits" aria-label="Seconds, tap to edit">00</button>
+      </div>
+      <button type="button" id="caption" class="caption" aria-label="Caption, tap to edit">Including Q&amp;A</button>
+    </div>
+
+    <div class="controls">
+      <button type="button" id="startBtn" class="btn primary">Start</button>
+      <button type="button" id="resetBtn" class="btn">Reset</button>
+      <button type="button" id="fsBtn" class="btn" aria-label="Full screen">Full screen</button>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

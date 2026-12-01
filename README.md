@@ -4,6 +4,9 @@ A simple, dependency-free countdown timer for presentations.
 
 - Tap the **minutes** or **seconds** to edit them (when the timer is stopped).
 - Tap the caption below the timer (default: "Including Q&A") to change it.
+- Tap **Warning at 1:00 left** (below the buttons) to set when the timer turns
+  amber. Enter `m:ss` (e.g. `2:30`) or a number of minutes (e.g. `5`); `0` turns
+  the warning off. Saved in the browser.
 - **Start / Pause** and **Reset** buttons.
 - **Full screen** button shows the timer in very large, full-width text.
 

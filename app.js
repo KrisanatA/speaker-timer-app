@@ -9,7 +9,7 @@
   const startBtn = $("startBtn");
   const resetBtn = $("resetBtn");
 
-  const WARN_AT = 60; // seconds remaining when the timer turns amber
+  const DEFAULT_WARN_AT = 60; // seconds remaining when the timer turns amber
   const MAX_MINUTES = 999;
 
   const store = {
@@ -26,6 +26,7 @@
 
   const state = {
     duration: clampDuration(parseInt(store.get("duration", "600"), 10)), // seconds
+    warnAt: clampWarn(parseInt(store.get("warnAt", String(DEFAULT_WARN_AT)), 10)), // seconds; 0 = off
     remaining: 0,     // seconds (float) while paused
     endTime: null,    // ms timestamp while running
     tick: null,
@@ -34,6 +35,11 @@
 
   function clampDuration(s) {
     if (!Number.isFinite(s) || s < 0) return 600;
+    return Math.min(s, MAX_MINUTES * 60 + 59);
+  }
+
+  function clampWarn(s) {
+    if (!Number.isFinite(s) || s < 0) return DEFAULT_WARN_AT;
     return Math.min(s, MAX_MINUTES * 60 + 59);
   }
 
@@ -55,7 +61,7 @@
 
     const done = whole === 0 && state.duration > 0 && (isRunning() || state.remaining === 0);
     timerEl.classList.toggle("done", done);
-    timerEl.classList.toggle("warn", !done && whole <= WARN_AT && whole < state.duration);
+    timerEl.classList.toggle("warn", !done && state.warnAt > 0 && whole <= state.warnAt && whole < state.duration);
     app.classList.toggle("running", isRunning());
     startBtn.textContent = isRunning() ? "Pause" : (whole < state.duration && whole > 0 ? "Resume" : "Start");
     document.title = (isRunning() ? `${pad(Math.floor(whole / 60))}:${pad(whole % 60)} · ` : "") + "Presentation Timer";
@@ -276,6 +282,40 @@
     if (e.key === "f" || e.key === "F") isFs() ? exitFs() : enterFs();
     else if (e.key === "Escape" && isFs()) exitFs();
   });
+
+  // ---------- Warning threshold ----------
+  const warnBtn = $("warnBtn");
+  const formatMS = (s) => `${Math.floor(s / 60)}:${pad(s % 60)}`;
+
+  function renderWarnBtn() {
+    warnBtn.textContent = state.warnAt > 0 ? `Warning at ${formatMS(state.warnAt)} left` : "Warning off";
+  }
+
+  /** Accepts "m:ss" (e.g. "1:30") or a plain number of minutes (e.g. "2", "0.5"). Empty or 0 turns it off. */
+  function parseWarn(raw) {
+    const t = raw.trim();
+    if (!t) return 0;
+    const m = t.match(/^(\d+):(\d{1,2})$/);
+    if (m) return parseInt(m[1], 10) * 60 + Math.min(parseInt(m[2], 10), 59);
+    const n = parseFloat(t);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 60) : null;
+  }
+
+  warnBtn.addEventListener("click", () => {
+    editInPlace(warnBtn, {
+      value: state.warnAt > 0 ? formatMS(state.warnAt) : "0:00",
+      className: "warn-setting",
+      attrs: { "aria-label": "Warning time remaining (m:ss, 0 to turn off)", inputmode: "numeric", enterkeyhint: "done" },
+      onCommit(raw) {
+        const s = parseWarn(raw);
+        if (s === null) return; // invalid input: keep previous value
+        state.warnAt = clampWarn(s);
+        store.set("warnAt", state.warnAt);
+        renderWarnBtn();
+      },
+    });
+  });
+  renderWarnBtn();
 
   captionEl.addEventListener("click", () => {
     editInPlace(captionEl, {

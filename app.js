@@ -51,6 +51,7 @@
     const whole = Math.ceil(remaining - 1e-6);
     minutesEl.textContent = pad(Math.floor(whole / 60));
     secondsEl.textContent = pad(whole % 60);
+    maybeRefit(); // digit count can change (e.g. 100:00 → 99:59) in full screen
 
     const done = whole === 0 && state.duration > 0 && (isRunning() || state.remaining === 0);
     timerEl.classList.toggle("done", done);
@@ -193,6 +194,88 @@
     store.set("caption", text);
   }
   captionEl.textContent = store.get("caption", DEFAULT_CAPTION);
+
+  // ---------- Full screen ----------
+  const fsBtn = $("fsBtn");
+  const canNativeFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const isFs = () => app.classList.contains("fullscreen");
+  let hideTimer = null;
+  let lastFitKey = "";
+
+  /** Scale the timer so "MM:SS" spans the full viewport width (capped by height). */
+  function fitTimer() {
+    if (!isFs()) {
+      timerEl.style.fontSize = "";
+      lastFitKey = "";
+      return;
+    }
+    const probe = 100;
+    timerEl.style.fontSize = probe + "px";
+    const width = timerEl.scrollWidth || 1;
+    const byWidth = probe * (window.innerWidth * 0.96) / width;
+    const byHeight = window.innerHeight * 0.78;
+    timerEl.style.fontSize = Math.floor(Math.min(byWidth, byHeight)) + "px";
+    lastFitKey = `${window.innerWidth}x${window.innerHeight}:${minutesEl.textContent.length}`;
+  }
+
+  function maybeRefit() {
+    if (isFs() && lastFitKey !== `${window.innerWidth}x${window.innerHeight}:${minutesEl.textContent.length}`) fitTimer();
+  }
+
+  function setFsClass(on) {
+    app.classList.toggle("fullscreen", on);
+    fsBtn.textContent = on ? "Exit full screen" : "Full screen";
+    fsBtn.setAttribute("aria-label", fsBtn.textContent);
+    if (on) showControlsBriefly(); else { clearTimeout(hideTimer); app.classList.remove("controls-hidden"); }
+    fitTimer();
+  }
+
+  function enterFs() {
+    setFsClass(true);
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) {
+      try {
+        const p = req.call(el, { navigationUI: "hide" });
+        if (p && p.catch) p.catch(() => { /* CSS-only fallback stays active */ });
+      } catch { /* CSS-only fallback (e.g. iPhone Safari) */ }
+    }
+  }
+
+  function exitFs() {
+    if (fsElement()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document);
+    }
+    setFsClass(false);
+  }
+
+  fsBtn.addEventListener("click", () => (isFs() ? exitFs() : enterFs()));
+
+  const onFsChange = () => {
+    // User left native full screen (e.g. Esc key) — leave our mode too.
+    if (!fsElement() && isFs() && canNativeFs) setFsClass(false);
+  };
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
+  window.addEventListener("resize", () => fitTimer());
+
+  // Auto-hide controls in full screen; any pointer movement / tap brings them back.
+  function showControlsBriefly() {
+    app.classList.remove("controls-hidden");
+    clearTimeout(hideTimer);
+    if (isFs()) hideTimer = setTimeout(() => app.classList.add("controls-hidden"), 2500);
+  }
+  ["pointermove", "pointerdown", "keydown"].forEach((ev) =>
+    document.addEventListener(ev, () => { if (isFs()) showControlsBriefly(); }, { passive: true })
+  );
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "f" || e.key === "F") isFs() ? exitFs() : enterFs();
+    else if (e.key === "Escape" && isFs()) exitFs();
+  });
 
   captionEl.addEventListener("click", () => {
     editInPlace(captionEl, {

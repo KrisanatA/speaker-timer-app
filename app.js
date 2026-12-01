@@ -109,8 +109,99 @@
     else if (e.key === "r" || e.key === "R") reset();
   });
 
-  // Expose a small internal API for the editing / fullscreen modules below.
-  window.__timer = { state, store, render, reset, isRunning, clampDuration, pad, MAX_MINUTES };
+  // ---------- Tap-to-edit ----------
+  const captionEl = $("caption");
+  const DEFAULT_CAPTION = "Including Q&A";
+
+  /**
+   * Swap a button for an <input> in place. Enter/blur commits, Escape cancels.
+   * onCommit receives the raw string value.
+   */
+  function editInPlace(el, { type = "text", value, className = "", attrs = {}, onCommit }) {
+    const input = document.createElement("input");
+    input.type = type;
+    input.value = value;
+    input.className = "edit-input " + className;
+    for (const [k, v] of Object.entries(attrs)) input.setAttribute(k, v);
+
+    let finished = false;
+    const finish = (commit) => {
+      if (finished) return;
+      finished = true;
+      const raw = input.value;
+      input.replaceWith(el);
+      if (commit) onCommit(raw);
+      render();
+    };
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+      else if (e.key === "Tab" && el.classList.contains("digits")) {
+        // Tab between minutes and seconds.
+        e.preventDefault();
+        finish(true);
+        const next = el === minutesEl ? secondsEl : minutesEl;
+        next.click();
+      }
+    });
+    input.addEventListener("blur", () => finish(true));
+
+    el.replaceWith(input);
+    input.focus();
+    input.select();
+    return input;
+  }
+
+  function setDuration(minutes, seconds) {
+    state.duration = clampDuration(minutes * 60 + seconds);
+    store.set("duration", state.duration);
+    reset();
+  }
+
+  function editDigits(el) {
+    if (isRunning()) return; // avoid accidental edits mid-talk
+    const isMin = el === minutesEl;
+    const whole = Math.ceil(currentRemaining() - 1e-6);
+    editInPlace(el, {
+      type: "number",
+      value: el.textContent,
+      attrs: {
+        inputmode: "numeric",
+        pattern: "[0-9]*",
+        min: "0",
+        max: isMin ? String(MAX_MINUTES) : "59",
+        "aria-label": isMin ? "Minutes" : "Seconds",
+      },
+      onCommit(raw) {
+        let n = parseInt(raw, 10);
+        if (!Number.isFinite(n) || n < 0) n = 0;
+        let m = Math.floor(whole / 60);
+        let s = whole % 60;
+        if (isMin) m = Math.min(n, MAX_MINUTES);
+        else s = Math.min(n, 59);
+        setDuration(m, s);
+      },
+    });
+  }
+
+  minutesEl.addEventListener("click", () => editDigits(minutesEl));
+  secondsEl.addEventListener("click", () => editDigits(secondsEl));
+
+  function setCaption(text) {
+    captionEl.textContent = text;
+    store.set("caption", text);
+  }
+  captionEl.textContent = store.get("caption", DEFAULT_CAPTION);
+
+  captionEl.addEventListener("click", () => {
+    editInPlace(captionEl, {
+      value: captionEl.textContent,
+      className: "caption",
+      attrs: { "aria-label": "Caption", maxlength: "80", enterkeyhint: "done" },
+      onCommit(raw) { setCaption(raw.trim() || DEFAULT_CAPTION); },
+    });
+  });
 
   render();
 })();
